@@ -1,0 +1,336 @@
+{
+  "name": "Desafio Bot de Clima - MRIOS",
+  "nodes": [
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        0
+      ],
+      "id": "ffd5527c-067c-4138-bf02-8937cf7db619",
+      "name": "Telegram Trigger",
+      "webhookId": "b12fd1b1-23b3-4902-956d-4b1b1e5c0f0d",
+      "credentials": {
+        "telegramApi": {
+          "id": "v8ILgl2ah2xTL5AS",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "520d3553-90a3-46a5-8100-bf9704a5b1de",
+              "name": "chatId",
+              "value": "={{ $json.message.chat.id }}",
+              "type": "number"
+            },
+            {
+              "id": "7af83add-4772-4151-bf0a-6e98e387ee8b",
+              "name": "queue",
+              "value": "={{$json.message.text}}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        208,
+        0
+      ],
+      "id": "9e56685e-3cff-46a1-a601-9c1cf317cbde",
+      "name": "Edit Fields"
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const queue = ($json.queue || \"\")\n  .normalize(\"NFD\")\n  .replace(/[\\u0300-\\u036f]/g, \"\")\n  .toLowerCase()\n  .replace(/\\s+/g, \" \")\n  .trim();\n\nconst parts = queue.split(\",\").map(p => p.trim()).filter(Boolean);\n\nconst city = parts[0] || \"\";\nconst uf = (parts[1] || \"\").toUpperCase();\nconst country = (parts[2] || \"BR\").toUpperCase();\n\n// aceita Cidade,UF ou Cidade,UF,BR\nconst isValid = !!city && uf.length === 2 && (parts.length === 2 || country === \"BR\");\n\nreturn {\n  json: {\n    chatId: $json.chatId,\n    queue,\n    city,\n    uf,\n    country,\n    q: `${city},BR`,\n    isValid,\n  },\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        416,
+        0
+      ],
+      "id": "6e68af4e-bdec-42ff-bdaa-0ac5331065ac",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "981da8b5-bbd5-4f07-924f-e77b9eaf90c3",
+              "leftValue": "={{$json.isValid}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        624,
+        0
+      ],
+      "id": "9f8ca610-f9b6-42c5-b04f-6a58174f697c",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "url": "https://api.openweathermap.org/data/2.5/weather",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            {
+              "name": "q",
+              "value": "={{$json.q}}"
+            },
+            {
+              "name": "units",
+              "value": "metric"
+            },
+            {
+              "name": "lang",
+              "value": "pt_br"
+            },
+            {
+              "name": "appid",
+              "value": "={{$env.OPENWEATHER_API_KEY}}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        832,
+        -96
+      ],
+      "id": "e7998603-f0bb-4d29-bb06-7c5d25c156ce",
+      "name": "HTTP Request",
+      "retryOnFail": false,
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "3e6a3d79-3c1d-4262-9e6c-77b8d9d3f06c",
+              "leftValue": "={{$json.cod === 200 && $json.main && $json.main.temp !== undefined}}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1040,
+        -96
+      ],
+      "id": "8f38f18b-105c-4e2e-b9ad-aee6e56e8d25",
+      "name": "If1"
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "❌ Formato inválido. Use Cidade,UF (ex.: São Paulo,SP).",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        832,
+        96
+      ],
+      "id": "d317e3d2-f1e6-4d78-9d3f-98f309c0ed8f",
+      "name": "Erro: formato inválido",
+      "webhookId": "2b5c2ace-0776-436f-a15f-a1dd82242053",
+      "credentials": {
+        "telegramApi": {
+          "id": "v8ILgl2ah2xTL5AS",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "❌ Cidade não encontrada. Use o formato Cidade,UF (ex.: São Paulo,SP).",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1248,
+        0
+      ],
+      "id": "ce8857cd-bc5e-41d7-8f78-266f479ce03e",
+      "name": "Erro: cidade não encontrada",
+      "webhookId": "4d4279e0-7935-4636-abbe-896f015ed247",
+      "credentials": {
+        "telegramApi": {
+          "id": "v8ILgl2ah2xTL5AS",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "chatId": "={{ $('Telegram Trigger').item.json.message.chat.id }}",
+        "text": "=🌤️A temperatura em {{$json.name}} é de {{Math.round($json.main.temp)}}°C.",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        1248,
+        -176
+      ],
+      "id": "4268baff-3f87-4b19-a56d-19ff71052d77",
+      "name": "Sucesso: temperatura válida",
+      "webhookId": "760f19f3-c5e7-4ec2-8333-0a05b864714b",
+      "credentials": {
+        "telegramApi": {
+          "id": "v8ILgl2ah2xTL5AS",
+          "name": "Telegram account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "Edit Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Edit Fields": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erro: formato inválido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "If1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If1": {
+      "main": [
+        [
+          {
+            "node": "Sucesso: temperatura válida",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Erro: cidade não encontrada",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "118f7de6-fe2f-46ea-80c9-fb0727e41c53",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "2366a22a2cf45bda64f977e99e3658bcb19871bc0bf428e24b2b34112bce1ebf"
+  },
+  "id": "fZ39F4s1mmN13y6a",
+  "tags": []
+}
