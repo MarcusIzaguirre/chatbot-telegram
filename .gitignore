@@ -1,0 +1,8 @@
+n8n-data/
+postgres-data/
+redis-data/
+docker-compose.yml
+ngrok.yml
+*.log
+crash.journal
+.env
